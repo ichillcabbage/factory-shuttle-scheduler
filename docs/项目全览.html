@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数智工厂交通车自动排程助手 · 项目全览</title>
+<style>
+  :root {
+    --primary: #1677ff;
+    --bg: #f8f9fa;
+    --card: #fff;
+    --text: #333;
+    --muted: #888;
+    --border: #e8e8e8;
+    --code-bg: #1e1e2e;
+    --code-text: #cdd6f4;
+    --accent-green: #52c41a;
+    --accent-orange: #fa8c16;
+    --accent-red: #ff4d4f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.8;
+    font-size: 15px;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 40px 20px;
+  }
+
+  /* 头部 */
+  .hero {
+    background: linear-gradient(135deg, #1677ff, #0958d9);
+    color: #fff;
+    border-radius: 16px;
+    padding: 40px 36px;
+    margin-bottom: 32px;
+    text-align: center;
+  }
+  .hero h1 { font-size: 28px; margin-bottom: 8px; }
+  .hero p { opacity: 0.85; font-size: 14px; }
+  .hero .tags { margin-top: 12px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .hero .tag {
+    display: inline-block; padding: 3px 12px;
+    border-radius: 20px; font-size: 12px;
+    background: rgba(255,255,255,.2); color: #fff;
+  }
+
+  /* 卡片 */
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 28px 30px;
+    margin-bottom: 24px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    border: 1px solid var(--border);
+  }
+  .card h2 {
+    font-size: 20px; margin-bottom: 16px; color: var(--primary);
+    padding-bottom: 10px; border-bottom: 2px solid var(--primary);
+  }
+  .card h3 {
+    font-size: 17px; margin: 20px 0 10px; color: #444;
+  }
+  .card h4 {
+    font-size: 15px; margin: 14px 0 8px; color: #555;
+  }
+
+  /* 目录树 */
+  .tree { font-family: "Cascadia Code", "Fira Code", "Consolas", monospace; font-size: 13px; line-height: 2; }
+  .tree .dir { color: var(--primary); font-weight: 600; }
+  .tree .file { color: #555; }
+  .tree .comment { color: #999; margin-left: 8px; font-style: italic; }
+
+  /* 表格 */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 12px 0; }
+  th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { background: #f5f5f5; font-weight: 600; color: #555; font-size: 13px; }
+  td { vertical-align: top; }
+
+  /* 流程图 */
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 16px 0; font-size: 13px; }
+  .flow .box {
+    padding: 8px 14px; border-radius: 8px; text-align: center; font-weight: 600;
+    border: 2px solid; white-space: nowrap;
+  }
+  .flow .arrow { font-size: 18px; color: #999; }
+
+  /* 分级信息框 */
+  .info-box {
+    padding: 14px 18px; border-radius: 8px; margin: 12px 0; font-size: 14px;
+    border-left: 4px solid;
+  }
+  .info-box.tip { background: #e6f7ff; border-color: var(--primary); }
+  .info-box.warn { background: #fff7e6; border-color: var(--accent-orange); }
+  .info-box.good { background: #f6ffed; border-color: var(--accent-green); }
+
+  /* 代码块 */
+  pre.code {
+    background: var(--code-bg); color: var(--code-text); padding: 16px 20px;
+    border-radius: 8px; font-size: 13px; overflow-x: auto; line-height: 1.7;
+    margin: 10px 0;
+  }
+  code { font-family: "Cascadia Code", "Fira Code", "Consolas", monospace; font-size: 13px; }
+  .inline-code { background: #f0f0f0; padding: 1px 6px; border-radius: 3px; font-size: 13px; }
+
+  /* 响应式 */
+  @media (max-width: 640px) {
+    body { padding: 16px 10px; font-size: 14px; }
+    .card { padding: 18px 14px; }
+    .hero { padding: 24px 18px; }
+    .tree { font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== 头部 ==================== -->
+<div class="hero">
+  <h1>🚌 数智工厂交通车自动排程助手</h1>
+  <p>工厂下班通勤班车 · 多车间协同 · 全自动调度</p>
+  <div class="tags">
+    <span class="tag">FastAPI</span>
+    <span class="tag">React 18</span>
+    <span class="tag">TypeScript</span>
+    <span class="tag">SQLAlchemy</span>
+    <span class="tag">SQLite</span>
+    <span class="tag">JWT 认证</span>
+    <span class="tag">2025-05-31</span>
+  </div>
+</div>
+
+<!-- ==================== 一、项目概览 ==================== -->
+<div class="card">
+  <h2>一、项目概览</h2>
+
+  <h3>1.1 这是什么？</h3>
+  <p>
+    这是一个<b>工厂下班通勤班车的智能调度系统</b>。工厂有 6 个车间、多条通勤线路，
+    每天下班后需要安排班车把员工送回家。系统让车间主管上报乘车人数，然后<b>自动计算</b>
+    需要几辆车、什么时间发车、走哪条线路。
+  </p>
+
+  <div class="info-box tip">
+    <strong>💡 一句话：</strong>车间报人数 → 系统自动排车 → 员工查时刻表 → 司机接任务。
+  </div>
+
+  <h3>1.2 五个角色</h3>
+  <table>
+    <tr><th>角色</th><th>能做什么</th><th>测试账号</th></tr>
+    <tr><td>🚌 <b>调度员</b> (dispatcher)</td><td>看仪表盘、运行自动排程、手动排程、设置固定车、合并/取消发车、锁定排程、设置生产模式</td><td><code>diaodu / 123456</code></td></tr>
+    <tr><td>🏭 <b>车间主管</b> (workshop_admin)</td><td>提交本车间乘车需求（日期+班次+线路+人数）、看上报历史、看交通车排程表、预览排程影响</td><td><code>zongzhuang / 123456</code></td></tr>
+    <tr><td>👨‍💼 <b>职能对接人</b> (functional_contact)</td><td>和车间主管类似，提交本部门乘车需求</td><td><code>zhineng1 / 123456</code></td></tr>
+    <tr><td>👤 <b>普通员工</b> (employee)</td><td>公开查询班车时刻表、看排程变动通知（无需登录也能查）</td><td><code>employee1 / 123456</code></td></tr>
+    <tr><td>🚗 <b>司机</b> (driver)</td><td>查看自己被分配的任务</td><td><code>driver1 / 123456</code></td></tr>
+  </table>
+
+  <h3>1.3 技术栈</h3>
+  <table>
+    <tr><th>层级</th><th>技术</th><th>为什么选它</th></tr>
+    <tr><td>后端框架</td><td><b>FastAPI</b> (Python)</td><td>快、自动生成 API 文档、类型提示、异步支持</td></tr>
+    <tr><td>数据库</td><td><b>SQLite</b> + <b>SQLAlchemy ORM</b></td><td>MVP 阶段零配置、单文件部署、ORM 方便改数据库</td></tr>
+    <tr><td>认证</td><td><b>JWT</b> (JSON Web Token)</td><td>无状态、适合前后端分离、角色权限控制</td></tr>
+    <tr><td>前端框架</td><td><b>React 18</b> + <b>TypeScript</b></td><td>组件化、类型安全、Hooks 简洁</td></tr>
+    <tr><td>构建工具</td><td><b>Vite 5</b></td><td>开发热更新极快、构建快</td></tr>
+    <tr><td>排程引擎</td><td><b>纯 Python 算法</b></td><td>灵活可调、三层优先级规则、中文注释</td></tr>
+  </table>
+</div>
+
+<!-- ==================== 二、目录结构 ==================== -->
+<div class="card">
+  <h2>二、目录结构：每个文件干什么用</h2>
+
+  <h3>2.1 后端 <code>backend/</code></h3>
+
+  <pre class="tree"><span class="comment">─ backend/   (Python 后端，端口 8000)</span>
+│
+├── <span class="file">requirements.txt</span>          <span class="comment">Python 依赖清单：fastapi, uvicorn, sqlalchemy, jose, passlib, pydantic</span>
+│
+├── <span class="dir">app/</span>                         <span class="comment">🔴 核心代码都在这里</span>
+│   ├── <span class="file">__init__.py</span>
+│   │
+│   ├── <span class="file">main.py</span>                  <span class="comment">🏠 程序入口：创建 FastAPI 应用、注册路由、配置 CORS、自动建表</span>
+│   │                                <span class="comment">   启动命令：uvicorn app.main:app --port 8000</span>
+│   │
+│   ├── <span class="file">config.py</span>                <span class="comment">⚙️ 全局配置：JWT密钥、数据库路径、线路列表、车辆载客上限(48人)、</span>
+│   │                                <span class="comment">   工艺车间名单、兜底合并映射、发车门槛等常量</span>
+│   │
+│   ├── <span class="file">database.py</span>              <span class="comment">🗄️ 数据库连接：SQLite 引擎 + 会话管理 + Base 基类</span>
+│   │                                <span class="comment">   每次请求通过 get_db() 获取独立会话，用完自动关闭</span>
+│   │
+│   ├── <span class="file">auth.py</span>                  <span class="comment">🔐 认证层：密码加密(BCrypt)、JWT签发/验证、角色权限守卫</span>
+│   │                                <span class="comment">   require_role("dispatcher") → 只有调度员能访问该接口</span>
+│   │
+│   ├── <span class="file">models.py</span>                <span class="comment">📦 数据模型（8张表）：User、Report、Schedule、FixedVehicle1715、</span>
+│   │                                <span class="comment">   ScheduleLock、ScheduleLog、DriverTask、ProductionModeConfig</span>
+│   │                                <span class="comment">   每张表对应数据库一张表，ORM 自动处理 CRUD</span>
+│   │
+│   ├── <span class="file">schemas.py</span>               <span class="comment">📋 请求/响应格式定义(Pydantic)：LoginRequest、ReportSubmitRequest、</span>
+│   │                                <span class="comment">   AlertItem、ScheduleMatrixRow、ManualScheduleRequest 等</span>
+│   │                                <span class="comment">   前端传什么、后端返回什么，都由这里约束</span>
+│   │
+│   ├── <span class="file">seed.py</span>                  <span class="comment">🌱 种子数据：首次运行时自动创建测试用户和示例数据</span>
+│   │
+│   ├── <span class="dir">routers/</span>                  <span class="comment">🧭 路由层：每个文件对应一类 API</span>
+│   │   ├── <span class="file">auth.py</span>              <span class="comment">登录/注册：POST /api/auth/login</span>
+│   │   ├── <span class="file">reports.py</span>          <span class="comment">车间上报：提交需求、预览影响、查历史、查默认生产模式</span>
+│   │   ├── <span class="file">schedules.py</span>       <span class="comment">排程查询：GET /api/schedules → 排程矩阵（对齐 Excel 格式）</span>
+│   │   ├── <span class="file">dispatcher.py</span>      <span class="comment">调度员专用：仪表盘、运行排程、手动排程、强制合并、取消发车、</span>
+│   │   │                            <span class="comment">   锁定/解锁、固定车管理、生产模式设置</span>
+│   │   ├── <span class="file">employee.py</span>        <span class="comment">员工端：时刻表查询、变动通知、公开访问</span>
+│   │   └── <span class="file">driver.py</span>          <span class="comment">司机端：查看分配的任务</span>
+│   │
+│   └── <span class="dir">services/</span>                <span class="comment">🔧 业务逻辑层：核心算法</span>
+│       └── <span class="file">scheduler.py</span>       <span class="comment">🧠 排程引擎（最重要！）600+ 行，三层优先级排程算法</span>
+│
+├── <span class="dir">tests/</span>
+│   └── <span class="file">test_scheduler.py</span>      <span class="comment">单元测试（14个）：验证车辆计算、合并算法、兜底逻辑等</span>
+│
+└── <span class="file">shuttle.db</span>                 <span class="comment">SQLite 数据库文件（自动生成）</span></pre>
+
+  <h3>2.2 前端 <code>frontend/</code></h3>
+
+  <pre class="tree"><span class="comment">─ frontend/   (React 前端，端口 3000)</span>
+│
+├── <span class="file">package.json</span>               <span class="comment">Node 依赖：react, react-router-dom, vite, typescript</span>
+├── <span class="file">vite.config.ts</span>             <span class="comment">Vite 构建配置：代理 /api 请求到 localhost:8000</span>
+├── <span class="file">tsconfig.json</span>              <span class="comment">TypeScript 配置</span>
+├── <span class="file">index.html</span>                 <span class="comment">HTML 入口</span>
+│
+├── <span class="dir">src/</span>
+│   ├── <span class="file">main.tsx</span>               <span class="comment">React 入口：挂载 App 到 DOM</span>
+│   ├── <span class="file">App.tsx</span>                <span class="comment">🔀 路由分发：根据登录状态和角色显示不同页面</span>
+│   │                               <span class="comment">   /login → LoginPage</span>
+│   │                               <span class="comment">   /employee → EmployeePage</span>
+│   │                               <span class="comment">   /supervisor → SupervisorPage</span>
+│   │                               <span class="comment">   /dispatcher → DispatcherPage</span>
+│   │                               <span class="comment">   /driver → DriverPage</span>
+│   │
+│   ├── <span class="file">index.css</span>              <span class="comment">全局样式：侧边栏布局、卡片、按钮、表格、弹窗</span>
+│   │
+│   ├── <span class="dir">hooks/</span>
+│   │   └── <span class="file">useAuth.tsx</span>       <span class="comment">🔐 认证 Hook：登录状态管理、token 存储、角色检查、退出</span>
+│   │
+│   └── <span class="dir">pages/</span>                <span class="comment">📄 页面组件（每个角色一个页面）</span>
+│       ├── <span class="file">LoginPage.tsx</span>     <span class="comment">登录页：用户名+密码 → 获取 JWT → 跳转到角色页面</span>
+│       ├── <span class="file">DispatcherPage.tsx</span><span class="comment">调度员：仪表盘(4个统计卡片+告警+运行排程)、排程管理(矩阵表格)、</span>
+│       │                               <span class="comment">   上报查看(矩阵+删除)、手动排程(多选车间×多选路线)、固定车管理</span>
+│       ├── <span class="file">SupervisorPage.tsx</span><span class="comment">车间主管：提交需求(下班时间+线路人数)、上报历史、交通车信息(矩阵)</span>
+│       ├── <span class="file">EmployeePage.tsx</span>  <span class="comment">员工：日期+班次查询 → Excel式矩阵时刻表 + 变动通知</span>
+│       └── <span class="file">DriverPage.tsx</span>    <span class="comment">司机：查看被分配的任务列表</span>
+│
+└── <span class="dir">dist/</span>                       <span class="comment">构建产物（npm run build 生成，用于部署）</span></pre>
+</div>
+
+<!-- ==================== 三、数据流 ==================== -->
+<div class="card">
+  <h2>三、程序间如何协作？</h2>
+
+  <h3>3.1 一次完整的请求流程</h3>
+  <p>以"车间主管提交上报，触发自动排程"为例：</p>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 16px 0; font-size: 13px; justify-content: center;">
+    <div class="box" style="border-color:#1677ff;background:#e6f7ff;color:#1677ff">SupervisorPage<br><small>React 前端</small></div>
+    <div class="arrow">→ POST /api/reports/submit →</div>
+    <div class="box" style="border-color:#52c41a;background:#f6ffed;color:#52c41a">reports.py<br><small>路由层</small></div>
+    <div class="arrow">→ 调用 →</div>
+    <div class="box" style="border-color:#fa8c16;background:#fff7e6;color:#fa8c16">scheduler.py<br><small>排程引擎</small></div>
+    <div class="arrow">→ 读写 →</div>
+    <div class="box" style="border-color:#ff4d4f;background:#fff2f0;color:#ff4d4f">SQLite<br><small>数据库</small></div>
+    <div class="arrow">→ 返回 →</div>
+    <div class="box" style="border-color:#722ed1;background:#f9f0ff;color:#722ed1">排程结果<br><small>JSON 响应</small></div>
+  </div>
+
+  <h3>3.2 各层职责</h3>
+  <table>
+    <tr><th>层级</th><th>文件</th><th>负责什么</th><th>不负责什么</th></tr>
+    <tr>
+      <td>🎨 <b>视图层</b></td>
+      <td><code>pages/*.tsx</code></td>
+      <td>渲染界面、处理用户交互、调用 API</td>
+      <td>不处理业务逻辑、不直接操作数据库</td>
+    </tr>
+    <tr>
+      <td>🧭 <b>路由层</b></td>
+      <td><code>routers/*.py</code></td>
+      <td>接收 HTTP 请求、验证参数、权限检查、调用服务层</td>
+      <td>不包含复杂算法、不写 SQL</td>
+    </tr>
+    <tr>
+      <td>🔧 <b>服务层</b></td>
+      <td><code>services/scheduler.py</code></td>
+      <td>排程算法：规则A/B/C、合并、冲突检测</td>
+      <td>不处理 HTTP、不直接接收请求</td>
+    </tr>
+    <tr>
+      <td>📦 <b>数据层</b></td>
+      <td><code>models.py</code></td>
+      <td>定义数据表结构、ORM 映射</td>
+      <td>不包含业务逻辑</td>
+    </tr>
+    <tr>
+      <td>🔐 <b>认证层</b></td>
+      <td><code>auth.py</code></td>
+      <td>JWT 签发/验证、角色权限、密码加密</td>
+      <td>不关心业务内容</td>
+    </tr>
+  </table>
+
+  <h3>3.3 关键数据表关系</h3>
+  <p>8 张表，核心是这 3 张：</p>
+  <table>
+    <tr><th>表名</th><th>是什么</th><th>谁写</th><th>谁读</th></tr>
+    <tr>
+      <td><code>reports</code></td>
+      <td>车间上报的乘车需求<br><small>例："总装车间 2026-06-01 夜班下班 茶园线 36人 08:00下班"</small></td>
+      <td>车间主管 / 职能对接人</td>
+      <td>调度员看、排程引擎用</td>
+    </tr>
+    <tr>
+      <td><code>schedules</code></td>
+      <td>排程结果<br><small>例："2026-06-01 夜班下班 茶园线 08:00发车 1辆车 36人 合并自总装+冲压"</small></td>
+      <td>排程引擎自动生成 / 调度员手动创建</td>
+      <td>所有人（员工、主管、司机、调度员）</td>
+    </tr>
+    <tr>
+      <td><code>users</code></td>
+      <td>用户账户<br><small>含角色(role)、车间归属(workshop)</small></td>
+      <td>种子数据 / 管理员</td>
+      <td>认证时用</td>
+    </tr>
+  </table>
+
+  <div class="info-box tip">
+    <strong>🔄 数据流向口诀：</strong> Reports（上报）→ Scheduler（排程引擎）→ Schedules（结果）→ 所有人看
+  </div>
+</div>
+
+<!-- ==================== 四、核心文件详解 ==================== -->
+<div class="card">
+  <h2>四、核心文件详解</h2>
+
+  <h3>4.1 🧠 scheduler.py — 排程引擎（600+ 行）</h3>
+  <p><b>干什么的：</b>这是系统的"大脑"。它读入车间主管上报的乘车需求，输出排程结果（什么时候发车、走哪条线路、需要几辆车）。</p>
+
+  <h4>三层排程算法</h4>
+  <table>
+    <tr><th>规则</th><th>触发条件</th><th>做什么</th></tr>
+    <tr>
+      <td><b>规则A：17:15 固定车</b></td>
+      <td>每天 17:15 的 6 条固定线路（茶园、大石坝、西区、双龙、木耳、石坪），除非节假日/调度员取消</td>
+      <td>无条件生成 6 趟固定班次。若有车间也报 17:15，加人即可，不另发车</td>
+    </tr>
+    <tr>
+      <td><b>规则B：时间合并</b></td>
+      <td>同线路多条上报，下班时间差 ≤ 调度员设置的合并范围（默认15分钟）</td>
+      <td>贪心算法合并成一趟车。<br>比如 A车间8:00 30人 + B车间8:10 20人 → 合并 8:00发车 50人 1辆车</td>
+    </tr>
+    <tr>
+      <td><b>规则C：发车判断</b></td>
+      <td>合并后判断人数是否达标</td>
+      <td>① 人数≥门槛 → 独立发车。<br>② 人数不足 → 找同时间其他线路强制合并。<br>③ 无合适目标 → 触发兜底合并（茶园+大石坝→全球通、双龙+汉渝→双龙）</td>
+    </tr>
+  </table>
+
+  <h4>几个关键函数</h4>
+  <table>
+    <tr><th>函数名</th><th>作用</th><th>举例</th></tr>
+    <tr>
+      <td><code>_calc_vehicles(n)</code></td>
+      <td>按人数算车辆数</td>
+      <td>48人→1辆、72人→2辆、120人→3辆</td>
+    </tr>
+    <tr>
+      <td><code>rule_a_1715()</code></td>
+      <td>生成 17:15 固定车</td>
+      <td>6条线路各1辆基础车，车间报了17:15的加车</td>
+    </tr>
+    <tr>
+      <td><code>rule_b_merge_times()</code></td>
+      <td>合并相近时间的上报</td>
+      <td>merge_threshold=15 → 同线路时间差≤15分钟可合并</td>
+    </tr>
+    <tr>
+      <td><code>rule_c_departure()</code></td>
+      <td>发车判断 + 强制合并 + 兜底</td>
+      <td>判断合并后人数是否够发车，不够则找其他线路合并</td>
+    </tr>
+    <tr>
+      <td><code>_detect_conflicts()</code></td>
+      <td>检测冲突/不足</td>
+      <td>找出人数不足门槛的，生成告警条目</td>
+    </tr>
+    <tr>
+      <td><code>run_scheduler()</code></td>
+      <td>总控：规则A→B→C 串起来，返回最终结果</td>
+      <td>调度员点"运行自动排程"时调用的就是这个</td>
+    </tr>
+  </table>
+
+  <div class="info-box tip">
+    <strong>📖 详细排程逻辑见另一份文档：</strong><code>docs/排程逻辑说明.html</code>（带完整示例推演）
+  </div>
+
+  <h3>4.2 🧭 路由文件们 — 谁调用了谁</h3>
+  <div class="info-box warn">
+    <strong>核心调用链（记住这条线就懂了）：</strong><br>
+    车间主管提交 → <code>reports.py</code> 调 <code>_upsert_report()</code> 存入数据库 → 调 <code>scheduler.run_scheduler()</code> 重算 → 结果写入 <code>schedules</code> 表 → <code>schedules.py</code> 对外提供查询
+  </div>
+
+  <h4>各路由文件职责</h4>
+  <table>
+    <tr><th>文件</th><th>谁在用</th><th>核心接口</th></tr>
+    <tr>
+      <td><code>routers/auth.py</code></td>
+      <td>所有人</td>
+      <td><code>POST /api/auth/login</code> — 登录拿 token</td>
+    </tr>
+    <tr>
+      <td><code>routers/reports.py</code></td>
+      <td>车间主管、职能对接人</td>
+      <td><code>POST /api/reports/submit</code> — 提交上报<br>
+        <code>POST /api/reports/preview</code> — 预览排程影响<br>
+        <code>GET /api/reports/mine</code> — 我的上报历史<br>
+        <code>GET /api/reports/production-mode</code> — 查默认生产模式</td>
+    </tr>
+    <tr>
+      <td><code>routers/schedules.py</code></td>
+      <td>所有人</td>
+      <td><code>GET /api/schedules</code> — 查排程矩阵（对齐 Excel）</td>
+    </tr>
+    <tr>
+      <td><code>routers/dispatcher.py</code></td>
+      <td>调度员</td>
+      <td><code>GET /dashboard</code> — 仪表盘汇总<br>
+        <code>POST /schedule/run</code> — 运行自动排程<br>
+        <code>POST /schedule-manual</code> — 手动创建排程<br>
+        <code>POST /force-merge</code> — 强制合并<br>
+        <code>POST /cancel-route</code> — 取消发车<br>
+        <code>POST/DELETE /schedule-lock</code> — 锁定/解锁<br>
+        <code>PUT /production-mode</code> — 设置生产模式</td>
+    </tr>
+    <tr>
+      <td><code>routers/employee.py</code></td>
+      <td>员工（可公开）</td>
+      <td><code>GET /api/employee/timetable</code> — 时刻表<br>
+        <code>GET /api/employee/changes</code> — 变动通知</td>
+    </tr>
+    <tr>
+      <td><code>routers/driver.py</code></td>
+      <td>司机</td>
+      <td><code>GET /api/driver/tasks</code> — 我的任务</td>
+    </tr>
+  </table>
+
+  <h3>4.3 🎨 前端页面们 — 怎么展示的</h3>
+  <p>前端每个页面都是一个 React 组件。核心模式：</p>
+  <ol style="margin-left:20px;">
+    <li><b>状态管理</b>：用 <code>useState</code> 存当前选中的日期、班次、数据</li>
+    <li><b>API 调用</b>：用 <code>fetch()</code> 调后端接口，带上 JWT token</li>
+    <li><b>矩阵渲染</b>：把后端返回的排程数据转成表格，行=发车时间，列=线路</li>
+    <li><b>权限路由</b>：<code>App.tsx</code> 根据 <code>user.role</code> 决定显示哪个页面</li>
+  </ol>
+
+  <h4>各页面对比</h4>
+  <table>
+    <tr><th>页面</th><th>主要功能</th><th>特色</th></tr>
+    <tr><td><code>LoginPage.tsx</code></td><td>输用户名密码，登录后跳转</td><td>最简，1 个表单</td></tr>
+    <tr><td><code>DispatcherPage.tsx</code></td><td>仪表盘 + 排程管理 + 上报查看 + 手动排程 + 固定车管理（5个Tab）</td><td>最复杂，680+行</td></tr>
+    <tr><td><code>SupervisorPage.tsx</code></td><td>提交需求 + 上报历史 + 交通车信息（3个Tab）</td><td>带确认弹窗和排程预览</td></tr>
+    <tr><td><code>EmployeePage.tsx</code></td><td>日期+班次查询 → 矩阵时刻表 + 变动通知</td><td>公开访问，无需登录</td></tr>
+    <tr><td><code>DriverPage.tsx</code></td><td>查看分配的任务</td><td>最简功能</td></tr>
+  </table>
+</div>
+
+<!-- ==================== 五、启动与开发 ==================== -->
+<div class="card">
+  <h2>五、如何启动和使用</h2>
+
+  <h3>5.1 启动步骤</h3>
+  <div class="info-box good">
+    <strong>📍 以下命令在项目根目录 <code>E:\factory_shuttle_scheduler</code> 执行</strong>
+  </div>
+
+  <p><b>1. 启动后端（端口 8000）</b></p>
+  <pre class="code">cd E:\factory_shuttle_scheduler\backend
+pip install -r requirements.txt     # 首次需要安装依赖
+uvicorn app.main:app --port 8000 --reload</pre>
+  <p>打开 <code>http://localhost:8000/docs</code> 可以看到自动生成的 API 文档。</p>
+
+  <p><b>2. 启动前端（端口 3000）</b></p>
+  <pre class="code">cd E:\factory_shuttle_scheduler\frontend
+npm install                          # 首次需要安装依赖
+npm run dev                          # 开发模式(热更新)</pre>
+  <p>打开 <code>http://localhost:3000</code> 就能看到界面。</p>
+
+  <h3>5.2 测试账号</h3>
+  <table>
+    <tr><th>账号</th><th>密码</th><th>角色</th><th>页面</th></tr>
+    <tr><td>diaodu</td><td>123456</td><td>调度员</td><td><code>/dispatcher</code></td></tr>
+    <tr><td>zongzhuang</td><td>123456</td><td>总装车间主管</td><td><code>/supervisor</code></td></tr>
+    <tr><td>tuzhuang</td><td>123456</td><td>涂装车间主管</td><td><code>/supervisor</code></td></tr>
+    <tr><td>hanjie</td><td>123456</td><td>焊接车间主管</td><td><code>/supervisor</code></td></tr>
+    <tr><td>dianchi</td><td>123456</td><td>电池车间主管</td><td><code>/supervisor</code></td></tr>
+    <tr><td>chongya</td><td>123456</td><td>冲压车间主管</td><td><code>/supervisor</code></td></tr>
+    <tr><td>jiaofu</td><td>123456</td><td>总装交付车间主管</td><td><code>/supervisor</code></td></tr>
+    <tr><td>zhineng1</td><td>123456</td><td>职能对接人</td><td><code>/supervisor</code></td></tr>
+    <tr><td>employee1</td><td>123456</td><td>普通员工</td><td><code>/employee</code></td></tr>
+    <tr><td>driver1</td><td>123456</td><td>司机</td><td><code>/driver</code></td></tr>
+  </table>
+
+  <h3>5.3 修改代码后</h3>
+  <ul style="margin-left:20px;">
+    <li><b>后端改 Python 代码</b> → 保存即自动重启（<code>--reload</code>）</li>
+    <li><b>前端改 tsx 代码</b> → 保存即热更新（Vite HMR）</li>
+    <li><b>改数据库结构</b>（models.py） → 首次启动自动建新表，改旧表需要手动迁移或删库重建</li>
+  </ul>
+</div>
+
+<!-- ==================== 六、关键概念速查 ==================== -->
+<div class="card">
+  <h2>六、关键概念速查</h2>
+
+  <table>
+    <tr><th>概念</th><th>解释</th></tr>
+    <tr><td><b>10 条线路</b></td><td>全球通、茶园、肖家河、西区、鱼嘴、木耳、汉渝、双龙、大石坝、石坪</td></tr>
+    <tr><td><b>6 个工艺车间</b></td><td>总装、交付、焊接、涂装、电池、冲压</td></tr>
+    <tr><td><b>班次</b></td><td>白班下班（白天上班晚上下班）、夜班下班（晚上上班早上下班）</td></tr>
+    <tr><td><b>生产模式</b></td><td>单班（只有白班）、双班（白班+夜班）影响发车门槛</td></tr>
+    <tr><td><b>发车门槛</b></td><td>单班 ≤21:00 需36人、单班 >21:00 需20人、双班需20人</td></tr>
+    <tr><td><b>车辆容量</b></td><td>每车最多 48 人，超出后每多 24 人加 1 辆（48→1, 72→2, 75→2, 120→3）</td></tr>
+    <tr><td><b>合并阈值</b></td><td>调度员可设置 5-120 分钟，同线路时间差 ≤ 此值即合并发车</td></tr>
+    <tr><td><b>17:15 固定车</b></td><td>每天 17:15 无条件发 6 趟固定线路（茶园、大石坝、西区、双龙、木耳、石坪各 1 辆）</td></tr>
+    <tr><td><b>兜底合并</b></td><td>人数不足又找不到同线路合并时：茶园+大石坝→全球通、双龙+汉渝→双龙</td></tr>
+    <tr><td><b>锁定排程</b></td><td>调度员锁定后车间主管提交不会自动重算，适合节假日或特殊安排</td></tr>
+    <tr><td><b>强制合并</b></td><td>调度员手动把某条线路某时间的人合并到另一个时间</td></tr>
+    <tr><td><b>取消发车</b></td><td>调度员取消某线路某时间的发车，清除相关上报和排程</td></tr>
+  </table>
+</div>
+
+<!-- ==================== 七、排程算法一句话总结 ==================== -->
+<div class="card">
+  <h2>七、排程算法：30 秒理解版</h2>
+
+  <div style="background:#f0f5ff; border-radius:10px; padding:20px; text-align:center; font-size:16px; line-height:2.2;">
+    <b>① 规则A</b>：17:15 → 固定 6 趟车，雷打不动<br>
+    <b>② 规则B</b>：同线路时间近 → 合并一趟，省车<br>
+    <b>③ 规则C</b>：人够了 → 发车；人不够 → 找别的线拼车 → 还不行就兜底<br>
+    <br>
+    <span style="font-size:40px;">🚌</span><br>
+    <span style="color:#1677ff; font-weight:700;">输入：上报数据</span>
+    → <span style="color:#fa8c16; font-weight:700;">引擎计算</span>
+    → <span style="color:#52c41a; font-weight:700;">输出：时刻表</span>
+  </div>
+
+  <p style="text-align:center; margin-top:12px; color:#999; font-size:13px;">
+    📖 完整逻辑 + 7 步示例推演见 <code>docs/排程逻辑说明.html</code>
+  </p>
+</div>
+
+<!-- ==================== 页脚 ==================== -->
+<div style="text-align:center; color:#bbb; font-size:12px; margin-top:32px; padding:20px;">
+  <p>📅 生成时间：2025-05-31 · 🤖 由 Claude Code 生成</p>
+  <p>标签：<code>#FastAPI</code> <code>#React</code> <code>#排程算法</code> <code>#工厂通勤</code></p>
+</div>
+
+</body>
+</html>
