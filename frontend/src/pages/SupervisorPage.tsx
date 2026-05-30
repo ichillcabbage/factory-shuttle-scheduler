@@ -252,11 +252,19 @@ export default function SupervisorPage() {
   return (
     <div className="layout">
       <div className="sidebar">
-        <h2>车间主管</h2>
-        <a href="#" className={tab === 'submit' ? 'active' : ''} onClick={() => { setTab('submit'); loadMyReports(); }}>提交需求</a>
-        <a href="#" className={tab === 'history' ? 'active' : ''} onClick={() => { setTab('history'); loadHistory(); }}>上报历史</a>
-        <a href="#" className={tab === 'timetable' ? 'active' : ''} onClick={() => { setTab('timetable'); loadTimetable(); }}>交通车信息</a>
-        <a href="#" onClick={logout} style={{ marginTop: 20, opacity: 0.6 }}>退出登录</a>
+        <div className="sidebar-logo">
+          <h2>🏭 车间主管</h2>
+          <div className="subtitle">Workshop Supervisor</div>
+        </div>
+        <div className="sidebar-nav">
+          <div className="nav-section">功能导航</div>
+          <a className={tab === 'submit' ? 'active' : ''} onClick={() => { setTab('submit'); loadMyReports(); }}>📤 提交需求</a>
+          <a className={tab === 'history' ? 'active' : ''} onClick={() => { setTab('history'); loadHistory(); }}>📜 上报历史</a>
+          <a className={tab === 'timetable' ? 'active' : ''} onClick={() => { setTab('timetable'); loadTimetable(); }}>🚌 交通车信息</a>
+        </div>
+        <div className="sidebar-footer">
+          <a href="#" onClick={logout}>🚪 退出登录</a>
+        </div>
       </div>
       <div className="main-content">
         <h2 style={{ marginBottom: 20 }}>{user?.full_name}（{user?.workshop}）</h2>

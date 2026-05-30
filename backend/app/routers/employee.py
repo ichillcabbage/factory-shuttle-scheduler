@@ -23,6 +23,9 @@ def get_timetable(
     query = db.query(Schedule).filter(Schedule.target_date == date)
     if shift:
         query = query.filter(Schedule.shift_type == shift)
+        # 夜班不展示17:15固定车
+        if shift != "白班下班":
+            query = query.filter(Schedule.departure_time != "17:15")
     if route:
         query = query.filter(Schedule.route == route)
 

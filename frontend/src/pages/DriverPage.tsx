@@ -33,9 +33,17 @@ export default function DriverPage() {
   return (
     <div className="layout">
       <div className="sidebar">
-        <h2>司机端</h2>
-        <a href="#" className="active">我的任务</a>
-        <a href="#" onClick={logout} style={{ marginTop: 20, opacity: 0.6 }}>退出登录</a>
+        <div className="sidebar-logo">
+          <h2>🚛 司机端</h2>
+          <div className="subtitle">Driver Portal</div>
+        </div>
+        <div className="sidebar-nav">
+          <div className="nav-section">功能导航</div>
+          <a className="active">📋 我的任务</a>
+        </div>
+        <div className="sidebar-footer">
+          <a href="#" onClick={logout}>🚪 退出登录</a>
+        </div>
       </div>
       <div className="main-content">
         <h2 style={{ marginBottom: 20 }}>{user?.full_name} — 任务列表</h2>

@@ -50,6 +50,25 @@ export default function DispatcherPage() {
   // 锁定状态
   const [isLocked, setIsLocked] = useState(false)
 
+  // 批量设置生产模式
+  const [batchModeExpanded, setBatchModeExpanded] = useState(false)
+  const [batchModeStart, setBatchModeStart] = useState(new Date().toISOString().slice(0, 10))
+  const [batchModeEnd, setBatchModeEnd] = useState(() => {
+    const d = new Date(); d.setDate(d.getDate() + 14); return d.toISOString().slice(0, 10)
+  })
+  const [batchMode, setBatchMode] = useState('single')
+
+  // 批量删除上报
+  const [batchDelExpanded, setBatchDelExpanded] = useState(false)
+  const [batchDelStart, setBatchDelStart] = useState(new Date().toISOString().slice(0, 10))
+  const [batchDelEnd, setBatchDelEnd] = useState(new Date().toISOString().slice(0, 10))
+  const [batchDelShifts, setBatchDelShifts] = useState<string[]>(['白班下班', '夜班下班'])
+
+  // 排程变动日志
+  const [scheduleLogs, setScheduleLogs] = useState<any[]>([])
+  const [logsExpanded, setLogsExpanded] = useState(false)
+  const [logsDate, setLogsDate] = useState(new Date().toISOString().slice(0, 10))
+
   // 合并阈值 + 车辆详情弹窗
   const [mergeThreshold, setMergeThreshold] = useState(15)
   const [detailModal, setDetailModal] = useState<{ route: string; vehicles: number; depTime: string; source: string } | null>(null)
@@ -75,6 +94,67 @@ export default function DispatcherPage() {
       setMessage(`已锁定 ${date} 生产模式为 ${mode === 'single' ? '单班' : '双班'}，车间主管将默认使用此模式`)
     } catch { setMessage('锁定失败') }
   }
+  // 批量设置生产模式
+  const handleBatchLockMode = async () => {
+    // 生成日期列表
+    const dates: string[] = []
+    const cur = new Date(batchModeStart)
+    const end = new Date(batchModeEnd)
+    while (cur <= end) {
+      dates.push(cur.toISOString().slice(0, 10))
+      cur.setDate(cur.getDate() + 1)
+    }
+    if (!confirm(`确定批量设置 ${dates.length} 天 (${batchModeStart} ~ ${batchModeEnd}) 为${batchMode === 'single' ? '单班' : '双班'}模式吗？`)) return
+    try {
+      const res = await api('/api/dispatcher/production-mode/batch', {
+        method: 'PUT',
+        body: JSON.stringify({ dates, mode: batchMode }),
+      })
+      setMessage(res.message)
+      setBatchModeExpanded(false)
+      loadProductionMode(date)
+    } catch { setMessage('批量设置失败') }
+  }
+
+  // 批量删除上报
+  const handleBatchDeleteReports = async () => {
+    const dates: string[] = []
+    const cur = new Date(batchDelStart)
+    const end = new Date(batchDelEnd)
+    while (cur <= end) {
+      dates.push(cur.toISOString().slice(0, 10))
+      cur.setDate(cur.getDate() + 1)
+    }
+    const shiftLabel = batchDelShifts.join('、')
+    if (!confirm(`确定删除 ${dates.length} 天 × ${batchDelShifts.length} 班次（${shiftLabel}）的全部上报吗？\n共 ${dates.length * batchDelShifts.length} 个日期班次组合，删除后将自动重算排程。此操作不可恢复！`)) return
+    try {
+      const params = `dates=${encodeURIComponent(dates.join(','))}&shifts=${encodeURIComponent(batchDelShifts.join(','))}`
+      const res = await api(`/api/dispatcher/reports/batch?${params}`, { method: 'DELETE' })
+      setMessage(res.message)
+      setBatchDelExpanded(false)
+      loadReports()
+      loadDashboard()
+    } catch { setMessage('批量删除失败') }
+  }
+
+  // 加载排程变动日志
+  const loadScheduleLogs = async () => {
+    try {
+      const d = await api(`/api/dispatcher/schedule-logs?date=${logsDate}&limit=50`)
+      setScheduleLogs(Array.isArray(d.logs) ? d.logs : [])
+    } catch { setScheduleLogs([]) }
+  }
+
+  // 批量删除排程变动日志
+  const handleBatchDeleteLogs = async () => {
+    if (!confirm(`确定删除 ${logsDate} 的全部排程变动记录吗？此操作不可恢复。`)) return
+    try {
+      const res = await api(`/api/dispatcher/schedule-logs?dates=${encodeURIComponent(logsDate)}`, { method: 'DELETE' })
+      setMessage(res.message)
+      setScheduleLogs([])
+    } catch { setMessage('删除失败') }
+  }
+
   // 加载当前日期的生产模式
   const loadProductionMode = async (d: string) => {
     try {
@@ -276,34 +356,29 @@ export default function DispatcherPage() {
     return { rows, totals, totalPassengers }
   }
 
-  const navStyle = (t: string) => ({
-    padding: '10px 20px', color: tab === t ? '#fff' : '#ffffffaa',
-    cursor: 'pointer', background: tab === t ? '#1677ff' : 'transparent', display: 'block'
-  })
-
   const reportRows = buildReportMatrix()
 
   return (
     <div className="layout">
       <div className="sidebar">
-        <h2>调度员后台</h2>
-        <a style={navStyle('dashboard')} onClick={() => setTab('dashboard')}>仪表盘</a>
-        <a style={navStyle('schedules')} onClick={() => setTab('schedules')}>排程管理</a>
-        <a style={navStyle('reports')} onClick={() => setTab('reports')}>上报查看</a>
-        <a style={navStyle('manual')} onClick={() => setTab('manual')}>手动排程</a>
-        <a style={navStyle('fixed')} onClick={() => setTab('fixed')}>固定车管理</a>
-        <a href="#" onClick={logout} style={{ marginTop: 20, opacity: 0.6, display: 'block', padding: '10px 20px', color: '#ffffffaa' }}>退出</a>
+        <div className="sidebar-logo">
+          <h2>🚌 调度员后台</h2>
+          <div className="subtitle">Dispatcher Console</div>
+        </div>
+        <div className="sidebar-nav">
+          <div className="nav-section">功能导航</div>
+          <a className={tab === 'dashboard' ? 'active' : ''} onClick={() => setTab('dashboard')}>📊 仪表盘</a>
+          <a className={tab === 'schedules' ? 'active' : ''} onClick={() => setTab('schedules')}>📋 排程管理</a>
+          <a className={tab === 'reports' ? 'active' : ''} onClick={() => setTab('reports')}>📝 上报查看</a>
+          <a className={tab === 'manual' ? 'active' : ''} onClick={() => setTab('manual')}>🔧 手动排程</a>
+          <a className={tab === 'fixed' ? 'active' : ''} onClick={() => setTab('fixed')}>📌 固定车管理</a>
+        </div>
+        <div className="sidebar-footer">
+          <a href="#" onClick={logout}>🚪 退出登录</a>
+        </div>
       </div>
       <div className="main-content">
         <h2 style={{ marginBottom: 16 }}>{user?.full_name}</h2>
-
-        {/* 锁定状态横幅 */}
-        {isLocked && (
-          <div className="alert" style={{ background: '#fff2f0', border: '1px solid #ff4d4f', color: '#cf1322', marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span>🔒 当前日期+班次已被锁定，车间上报不会触发自动重算。请手动管理排程。</span>
-            <button className="btn btn-sm btn-primary" onClick={handleUnlock}>解锁</button>
-          </div>
-        )}
 
         {/* 日期选择 */}
         <div style={{ marginBottom: 16, display: 'flex', gap: 12, alignItems: 'flex-end' }}>
@@ -334,15 +409,50 @@ export default function DispatcherPage() {
               <option value="夜班下班">夜班下班</option>
             </select>
           </div>
-          <div style={{ display: 'flex', gap: 6 }}>
-            {!isLocked && (
-              <button className="btn btn-danger" onClick={handleLock} style={{ fontSize: 12 }} title="清空所有排程并阻止车间上报触发重算">🔒 清空并锁定</button>
-            )}
-            {!isLocked && (
-              <button className="btn btn-default" onClick={handleClear} style={{ fontSize: 12 }} title="仅清除排程，不锁定">🗑 清除排程</button>
+        </div>
+
+        {/* 批量设置生产模式（展开式） */}
+        {tab === 'dashboard' && (
+          <div className="card" style={{ marginBottom: 16, padding: batchModeExpanded ? '16px 20px' : '10px 20px', background: '#fafafa' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
+                 onClick={() => setBatchModeExpanded(!batchModeExpanded)}>
+              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text-secondary)' }}>
+                📅 批量设置生产模式 {batchModeExpanded ? '▾' : '▸'}
+              </span>
+              <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>一次设好多天，不用逐天操作</span>
+            </div>
+            {batchModeExpanded && (
+              <div onClick={e => e.stopPropagation()} style={{ marginTop: 12, display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label style={{ fontSize: 11 }}>开始日期</label>
+                  <input type="date" value={batchModeStart} onChange={e => setBatchModeStart(e.target.value)} style={{ minWidth: 130 }} />
+                </div>
+                <span style={{ color: 'var(--color-text-muted)', paddingBottom: 6 }}>→</span>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label style={{ fontSize: 11 }}>结束日期</label>
+                  <input type="date" value={batchModeEnd} onChange={e => setBatchModeEnd(e.target.value)} style={{ minWidth: 130 }} />
+                </div>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label style={{ fontSize: 11 }}>模式</label>
+                  <select value={batchMode} onChange={e => setBatchMode(e.target.value)}>
+                    <option value="single">单班</option>
+                    <option value="double">双班</option>
+                  </select>
+                </div>
+                <button className="btn btn-primary btn-sm" onClick={handleBatchLockMode}>
+                  🔒 批量锁定
+                </button>
+                <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>
+                  {(() => {
+                    const s = new Date(batchModeStart); const e = new Date(batchModeEnd)
+                    const days = Math.max(1, Math.ceil((e.getTime() - s.getTime()) / 86400000) + 1)
+                    return `共 ${days} 天`
+                  })()}
+                </span>
+              </div>
             )}
           </div>
-        </div>
+        )}
 
         {/* ==================== 仪表盘 ==================== */}
         {tab === 'dashboard' && (
@@ -455,7 +565,28 @@ export default function DispatcherPage() {
         {/* ==================== 排程管理 ==================== */}
         {tab === 'schedules' && (
           <div className="card">
-            <h3>排程结果 — {date} · {shift}</h3>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+              <h3 style={{ margin: 0 }}>排程结果 — {date} · {shift}</h3>
+              <div style={{ display: 'flex', gap: 6 }}>
+                {!isLocked && (
+                  <button className="btn btn-default" onClick={handleClear} style={{ fontSize: 12 }} title="仅清除排程，不锁定">🗑 清除排程</button>
+                )}
+                {!isLocked && (
+                  <button className="btn btn-danger" onClick={handleLock} style={{ fontSize: 12 }} title="清空所有排程并阻止车间上报触发重算">🔒 清空并锁定</button>
+                )}
+                {isLocked && (
+                  <button className="btn btn-sm btn-primary" onClick={handleUnlock}>🔓 解锁排程</button>
+                )}
+              </div>
+            </div>
+
+            {/* 锁定状态横幅 */}
+            {isLocked && (
+              <div className="alert" style={{ background: '#fff2f0', border: '1px solid #ff4d4f', color: '#cf1322', marginBottom: 14 }}>
+                🔒 当前日期+班次已被锁定，车间上报不会触发自动重算。请手动管理排程。
+              </div>
+            )}
+
             {schedules && Object.keys(schedules).length > 0 ? (
               (schedules.rows
                 ? [[schedules.shift_type || shift, schedules]]
@@ -520,6 +651,67 @@ export default function DispatcherPage() {
                 )
               })
             ) : <p style={{ color: '#999' }}>暂无排程数据</p>}
+
+            {/* 排程变动记录（可展开） */}
+            <div style={{ marginTop: 20, borderTop: '1px solid var(--color-border)', paddingTop: 16 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', marginBottom: logsExpanded ? 12 : 0 }}
+                   onClick={() => { if (!logsExpanded) { loadScheduleLogs(); } setLogsExpanded(!logsExpanded); }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text-secondary)' }}>
+                  📢 排程变动记录 {logsExpanded ? '▾' : '▸'}
+                </span>
+                {!logsExpanded && <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>点击展开查看和批量删除</span>}
+              </div>
+              {logsExpanded && (
+                <div>
+                  <div style={{ display: 'flex', gap: 8, marginBottom: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label style={{ fontSize: 11 }}>日期</label>
+                      <input type="date" value={logsDate} onChange={e => setLogsDate(e.target.value)} />
+                    </div>
+                    <button className="btn btn-sm btn-primary" onClick={loadScheduleLogs}>🔍 查询</button>
+                    {scheduleLogs.length > 0 && (
+                      <button className="btn btn-sm btn-danger" onClick={handleBatchDeleteLogs}>🗑 删除当天全部</button>
+                    )}
+                  </div>
+                  {scheduleLogs.length > 0 ? (
+                    <div style={{ maxHeight: 350, overflowY: 'auto', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)' }}>
+                      <table style={{ fontSize: 12, marginBottom: 0 }}>
+                        <thead>
+                          <tr>
+                            <th style={{ width: 140 }}>时间</th>
+                            <th style={{ width: 120 }}>操作类型</th>
+                            <th>描述</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {scheduleLogs.map((log: any) => (
+                            <tr key={log.id}>
+                              <td style={{ fontSize: 11, color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>{log.created_at?.slice(5, 16)}</td>
+                              <td>
+                                <span className="badge" style={{
+                                  fontSize: 10, padding: '1px 6px',
+                                  background: log.action.includes('delete') || log.action.includes('clear') ? 'var(--color-danger-light)' :
+                                              log.action.includes('lock') ? 'var(--color-warning-light)' :
+                                              'var(--color-primary-light)',
+                                  color: log.action.includes('delete') || log.action.includes('clear') ? 'var(--color-danger)' :
+                                         log.action.includes('lock') ? 'var(--color-warning)' :
+                                         'var(--color-primary)',
+                                }}>{log.action}</span>
+                              </td>
+                              <td style={{ fontSize: 12 }}>{log.description}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <p style={{ color: 'var(--color-text-muted)', fontSize: 12, textAlign: 'center', padding: 16 }}>
+                      点击「查询」加载变动记录
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -540,6 +732,52 @@ export default function DispatcherPage() {
                   <button className="btn btn-danger" onClick={clearReports} style={{ fontSize: 12 }}>🗑 清除全部</button>
                 )}
               </div>
+            </div>
+
+            {/* 批量删除上报（展开式） */}
+            <div style={{ marginBottom: 14, background: '#fef2f2', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-danger-border)' }}>
+              <div style={{ padding: '8px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
+                   onClick={() => setBatchDelExpanded(!batchDelExpanded)}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-danger)' }}>
+                  🗑 批量删除上报 {batchDelExpanded ? '▾' : '▸'}
+                </span>
+                <span style={{ fontSize: 11, color: '#991b1b' }}>跨天+跨班次一键清除</span>
+              </div>
+              {batchDelExpanded && (
+                <div onClick={e => e.stopPropagation()} style={{ padding: '10px 14px', display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap', borderTop: '1px solid var(--color-danger-border)' }}>
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label style={{ fontSize: 11 }}>开始日期</label>
+                    <input type="date" value={batchDelStart} onChange={e => setBatchDelStart(e.target.value)} style={{ minWidth: 130 }} />
+                  </div>
+                  <span style={{ color: 'var(--color-text-muted)', paddingBottom: 6 }}>→</span>
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label style={{ fontSize: 11 }}>结束日期</label>
+                    <input type="date" value={batchDelEnd} onChange={e => setBatchDelEnd(e.target.value)} style={{ minWidth: 130 }} />
+                  </div>
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label style={{ fontSize: 11 }}>班次</label>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      {['白班下班', '夜班下班'].map(s => (
+                        <label key={s} style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 12, cursor: 'pointer' }}>
+                          <input type="checkbox" checked={batchDelShifts.includes(s)}
+                            onChange={() => setBatchDelShifts(prev => prev.includes(s) ? prev.filter(x => x !== s) : [...prev, s])} />
+                          {s}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  <button className="btn btn-danger btn-sm" onClick={handleBatchDeleteReports} disabled={batchDelShifts.length === 0}>
+                    ⚠ 批量删除
+                  </button>
+                  <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>
+                    {(() => {
+                      const s = new Date(batchDelStart); const e = new Date(batchDelEnd)
+                      const days = Math.max(1, Math.ceil((e.getTime() - s.getTime()) / 86400000) + 1)
+                      return `${days}天 × ${batchDelShifts.length}班次`
+                    })()}
+                  </span>
+                </div>
+              )}
             </div>
             {reportRows.length > 0 ? (
               <div style={{ overflowX: 'auto' }}>
@@ -633,34 +871,163 @@ export default function DispatcherPage() {
         )}
 
         {/* ==================== 固定车管理 ==================== */}
-        {tab === 'fixed' && (
+        {tab === 'fixed' && (() => {
+          // 构建路线×日期矩阵
+          const ROUTES_1715 = ['茶园','大石坝','西区','双龙','木耳','石坪']
+          const matrix: Record<string, Record<string, any>> = {}
+          const dateSet = new Set<string>()
+          fixedVehicles.forEach((f: any) => {
+            if (!matrix[f.route]) matrix[f.route] = {}
+            matrix[f.route][f.target_date] = f
+            dateSet.add(f.target_date)
+          })
+          const uniqueDates = Array.from(dateSet).sort()
+
+          const quickRange = (days: number) => {
+            const s = new Date().toISOString().slice(0, 10)
+            const e = new Date()
+            e.setDate(e.getDate() + days)
+            setFixStart(s)
+            setFixEnd(e.toISOString().slice(0, 10))
+          }
+
+          // 统计概览
+          const totalCells = fixedVehicles.length
+          const cancelledCells = fixedVehicles.filter((f: any) => f.is_cancelled).length
+
+          return (
           <div className="card">
-            <h3>17:15 固定车管理</h3>
-            <div style={{ display: 'flex', gap: 12, marginBottom: 16, alignItems: 'flex-end' }}>
-              <div className="form-group" style={{ marginBottom: 0 }}><label style={{ fontSize: 12 }}>开始日期</label><input type="date" value={fixStart} onChange={e => setFixStart(e.target.value)} /></div>
-              <div className="form-group" style={{ marginBottom: 0 }}><label style={{ fontSize: 12 }}>结束日期</label><input type="date" value={fixEnd} onChange={e => setFixEnd(e.target.value)} /></div>
-              <button className="btn btn-primary" onClick={loadFixedVehicles}>查询</button>
+            <h3>数智工厂固定车管理</h3>
+            <p style={{ color: 'var(--color-text-secondary)', fontSize: 13, marginBottom: 12 }}>
+              固定车仅限<b>白班下班 17:15</b>，覆盖 6 条线路。点击格子切换<b>正常</b>/<b>取消</b>状态。
+              {totalCells > 0 && (
+                <span style={{ marginLeft: 16 }}>
+                  📊 共 {totalCells} 个班次，正常 <b style={{ color: 'var(--color-success)' }}>{totalCells - cancelledCells}</b>，取消 <b style={{ color: 'var(--color-warning)' }}>{cancelledCells}</b>
+                </span>
+              )}
+            </p>
+
+            {/* 日期范围选择 */}
+            <div style={{ display: 'flex', gap: 10, marginBottom: 18, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label style={{ fontSize: 12 }}>日期范围</label>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <input type="date" value={fixStart} onChange={e => setFixStart(e.target.value)} style={{ minWidth: 130 }} />
+                  <span style={{ color: 'var(--color-text-muted)' }}>→</span>
+                  <input type="date" value={fixEnd} onChange={e => setFixEnd(e.target.value)} style={{ minWidth: 130 }} />
+                </div>
+              </div>
+              <button className="btn btn-primary" onClick={loadFixedVehicles} style={{ fontSize: 13 }}>🔍 查询</button>
+              <span style={{ fontSize: 11, color: 'var(--color-text-muted)', marginLeft: 4 }}>快捷：</span>
+              {[7, 14, 30].map(n => (
+                <button key={n} className="btn btn-sm btn-default" style={{ fontSize: 11 }}
+                  onClick={() => { quickRange(n); setTimeout(loadFixedVehicles, 50) }}>
+                  {n}天
+                </button>
+              ))}
             </div>
-            <table>
-              <thead><tr><th>日期</th><th>线路</th><th>状态</th><th>节假日</th><th>操作</th></tr></thead>
-              <tbody>
-                {fixedVehicles.map((f: any) => (
-                  <tr key={f.id}>
-                    <td>{f.target_date}</td><td>{f.route}</td>
-                    <td><span className={`badge ${f.is_cancelled ? 'badge-orange' : 'badge-green'}`}>{f.is_cancelled ? '已取消' : '正常'}</span></td>
-                    <td>{f.is_holiday ? '是' : '否'}</td>
-                    <td>
-                      {f.is_cancelled
-                        ? <button className="btn btn-sm btn-primary" onClick={() => toggleFixedVehicle(f.id, false)}>恢复</button>
-                        : <button className="btn btn-sm btn-danger" onClick={() => toggleFixedVehicle(f.id, true)}>取消</button>
-                      }
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+
+            {/* 图例 */}
+            <div style={{ display: 'flex', gap: 16, marginBottom: 14, fontSize: 12, color: 'var(--color-text-secondary)' }}>
+              <span><span style={{ display: 'inline-block', padding: '3px 12px', borderRadius: 'var(--radius-full)', fontSize: 11, fontWeight: 700, background: '#dcfce7', color: '#16a34a', border: '2px solid #86efac' }}>✓ 正常</span> 按时发车</span>
+              <span><span style={{ display: 'inline-block', padding: '3px 12px', borderRadius: 'var(--radius-full)', fontSize: 11, fontWeight: 700, background: '#fee2e2', color: '#dc2626', border: '2px solid #fca5a5', textDecoration: 'line-through' }}>✕ 取消</span> 不发车</span>
+              <span style={{ color: 'var(--color-text-muted)' }}>点击格子切换状态</span>
+            </div>
+
+            {/* 矩阵表格 */}
+            {uniqueDates.length > 0 ? (
+              <div style={{ overflowX: 'auto', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)' }}>
+                <table style={{ minWidth: Math.max(600, uniqueDates.length * 85), fontSize: 12, borderCollapse: 'collapse', marginBottom: 0 }}>
+                  <thead>
+                    <tr>
+                      <th style={{
+                        position: 'sticky', left: 0, zIndex: 11,
+                        background: '#f1f5f9', minWidth: 70,
+                        textAlign: 'center', fontWeight: 700, fontSize: 12,
+                        borderRight: '2px solid var(--color-border)',
+                      }}>线路</th>
+                      {uniqueDates.map(d => {
+                        const isWeekend = new Date(d).getDay() % 6 === 0
+                        return (
+                          <th key={d} style={{
+                            textAlign: 'center', minWidth: 80, fontSize: 11, fontWeight: 600,
+                            background: isWeekend ? '#fefce8' : '#f8fafc',
+                            color: isWeekend ? '#a16207' : 'var(--color-text-secondary)',
+                          }}>
+                            <div>{d.slice(5)}</div>
+                            <div style={{ fontSize: 10, fontWeight: 400, opacity: 0.7 }}>
+                              {['日','一','二','三','四','五','六'][new Date(d).getDay()]}
+                            </div>
+                          </th>
+                        )
+                      })}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ROUTES_1715.map((route, ri) => {
+                      const rowTotal = uniqueDates.filter(d => matrix[route]?.[d]).length
+                      const rowCancelled = uniqueDates.filter(d => matrix[route]?.[d]?.is_cancelled).length
+                      return (
+                      <tr key={route} style={{ background: ri % 2 === 0 ? '#fff' : '#fafafa' }}>
+                        <td style={{
+                          position: 'sticky', left: 0, zIndex: 5,
+                          background: ri % 2 === 0 ? '#fff' : '#fafafa',
+                          fontWeight: 700, fontSize: 13, textAlign: 'center',
+                          borderRight: '2px solid var(--color-border)',
+                          padding: '10px 10px',
+                        }}>
+                          <div>{route}</div>
+                          <div style={{ fontSize: 10, fontWeight: 400, color: 'var(--color-text-muted)', marginTop: 2 }}>
+                            {rowTotal - rowCancelled}/{rowTotal} 正常
+                          </div>
+                        </td>
+                        {uniqueDates.map(date => {
+                          const record = matrix[route]?.[date]
+                          if (!record) {
+                            return <td key={date} style={{ textAlign: 'center', padding: '10px 4px' }}>
+                              <span style={{ color: 'var(--color-text-placeholder)', fontSize: 14 }}>·</span>
+                            </td>
+                          }
+                          const cancelled = record.is_cancelled
+                          return (
+                            <td key={date} style={{ textAlign: 'center', padding: '6px 4px', cursor: 'pointer' }}
+                                onClick={() => toggleFixedVehicle(record.id, !cancelled)}
+                                title={`${route} ${date}: ${cancelled ? '已取消' : '正常'} — 点击切换`}>
+                              <span style={{
+                                display: 'inline-block', padding: '3px 10px', borderRadius: 'var(--radius-full)',
+                                fontSize: 11, fontWeight: 700, cursor: 'pointer', minWidth: 44,
+                                transition: 'all var(--transition-fast)',
+                                ...(cancelled ? {
+                                  background: '#fee2e2',
+                                  color: '#dc2626',
+                                  border: '2px solid #fca5a5',
+                                  textDecoration: 'line-through',
+                                } : {
+                                  background: '#dcfce7',
+                                  color: '#16a34a',
+                                  border: '2px solid #86efac',
+                                  boxShadow: '0 1px 3px rgba(22,163,74,0.15)',
+                                }),
+                              }}>
+                                {cancelled ? '✕ 取消' : '✓ 正常'}
+                              </span>
+                            </td>
+                          )
+                        })}
+                      </tr>
+                    )})}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="empty-state">
+                <div className="icon">📅</div>
+                <p>选择日期范围后点击「查询」</p>
+                <p className="hint">快捷选择 7天 / 14天 / 30天 按钮快速定位</p>
+              </div>
+            )}
           </div>
-        )}
+        )})()}
 
         {/* 车辆详情弹窗 */}
         {detailModal && (
