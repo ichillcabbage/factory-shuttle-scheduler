@@ -136,18 +136,27 @@ def delete_report(
     user: User = Depends(require_role("dispatcher")),
     db: Session = Depends(get_db),
 ):
-    """调度员删除指定上报记录"""
+    """调度员删除指定上报记录（删除后自动重算排程）"""
     r = db.query(Report).filter(Report.id == report_id).first()
     if not r:
         raise HTTPException(status_code=404, detail="上报记录不存在")
+    target_date, shift_type = r.target_date, r.shift_type
     db.delete(r)
     db.add(ScheduleLog(
         action="delete_report",
         description=f"调度员删除上报: {r.target_date} {r.shift_type} {r.source_name} {r.route} ({r.passenger_count}人)",
         triggered_by=user.id,
     ))
+    # 如果没有锁定，重算排程以同步删除结果
+    lock = db.query(ScheduleLock).filter(
+        ScheduleLock.target_date == target_date,
+        ScheduleLock.shift_type == shift_type,
+        ScheduleLock.is_locked == True,
+    ).first()
+    if not lock:
+        run_scheduler(db, target_date, shift_type, "single")
     db.commit()
-    return {"message": f"已删除 {r.source_name} 的 {r.route} 线上报记录"}
+    return {"message": f"已删除 {r.source_name} 的 {r.route} 线上报记录，排程已同步更新"}
 
 
 @router.delete("/reports")
@@ -157,7 +166,7 @@ def clear_all_reports(
     user: User = Depends(require_role("dispatcher")),
     db: Session = Depends(get_db),
 ):
-    """调度员批量清除某日某班次的所有上报"""
+    """调度员批量清除某日某班次的所有上报（清除后自动重算排程）"""
     deleted = db.query(Report).filter(
         Report.target_date == date,
         Report.shift_type == shift,
@@ -168,8 +177,16 @@ def clear_all_reports(
         description=f"调度员批量清除上报: {date} {shift}（共 {deleted} 条）",
         triggered_by=user.id,
     ))
+    # 如果没有锁定，重算排程以同步删除结果
+    lock = db.query(ScheduleLock).filter(
+        ScheduleLock.target_date == date,
+        ScheduleLock.shift_type == shift,
+        ScheduleLock.is_locked == True,
+    ).first()
+    if not lock:
+        run_scheduler(db, date, shift, "single")
     db.commit()
-    return {"message": f"已清除 {date} {shift} 的 {deleted} 条上报记录"}
+    return {"message": f"已清除 {date} {shift} 的 {deleted} 条上报记录，排程已同步更新"}
 
 
 # ============================================================
