@@ -14,13 +14,14 @@ router = APIRouter(prefix="/api/reports", tags=["上报"])
 
 
 def _upsert_report(db: Session, user: User, route_entry, body: ReportSubmitRequest):
-    """插入或更新单条上报记录（覆盖旧数据）"""
+    """插入或更新单条上报记录（同一日期+班次+下班时间+线路唯一，覆盖旧数据）"""
     existing = db.query(Report).filter(
         Report.source_type == ("workshop" if user.role == "workshop_admin" else "functional"),
         Report.source_name == (user.workshop or user.full_name),
         Report.shift_type == body.shift_type,
         Report.route == route_entry.route,
         Report.target_date == body.target_date,
+        Report.off_duty_time == body.off_duty_time,
     ).first()
 
     if existing:
@@ -77,7 +78,7 @@ def preview_submit(
     source_name = user.workshop or user.full_name
     source_type = "workshop" if user.role == "workshop_admin" else "functional"
 
-    # 构建临时数据
+    # 构建临时数据（带 off_duty_time）
     temp_entries = []
     for r in body.routes:
         if r.passenger_count > 0:
@@ -90,10 +91,12 @@ def preview_submit(
             })
 
     # 获取已有上报 + 新数据合并预览
+    # 排除该车间同一日期+班次+下班时间的旧数据（因为新数据会覆盖）
     result = preview_for_workshop(
         db=db,
         target_date=body.target_date,
         shift_type=body.shift_type,
+        off_duty_time=body.off_duty_time,
         production_mode=body.production_mode,
         new_entries=temp_entries,
         source_name=source_name,
@@ -166,21 +169,27 @@ def submit_reports(
 def delete_my_reports(
     date: str = Query(...),
     shift: str = Query(...),
+    off_duty_time: str | None = Query(None),
     user: User = Depends(require_role("workshop_admin", "functional_contact")),
     db: Session = Depends(get_db),
 ):
-    """车间主管批量删除自己的上报（某日期+班次）"""
+    """车间主管批量删除自己的上报（某日期+班次+可选下班时间）"""
     source_name = user.workshop or user.full_name
     source_type = "workshop" if user.role == "workshop_admin" else "functional"
-    deleted = db.query(Report).filter(
+    query = db.query(Report).filter(
         Report.source_type == source_type,
         Report.source_name == source_name,
         Report.target_date == date,
         Report.shift_type == shift,
-    ).delete()
+    )
+    # 如果指定了下班时间，则只删除对应批次的记录
+    if off_duty_time:
+        query = query.filter(Report.off_duty_time == off_duty_time)
+    deleted = query.delete()
+    desc_suffix = f" {off_duty_time}" if off_duty_time else ""
     db.add(ScheduleLog(
         action="delete_my_reports",
-        description=f"{source_name} 删除了 {date} {shift} 的 {deleted} 条上报",
+        description=f"{source_name} 删除了 {date} {shift}{desc_suffix} 的 {deleted} 条上报",
         triggered_by=user.id,
     ))
     # 如果没有锁定，触发排程重算
@@ -193,7 +202,7 @@ def delete_my_reports(
         from app.services.scheduler import run_scheduler
         run_scheduler(db, date, shift, "single")
     db.commit()
-    return {"message": f"已删除 {source_name} 在 {date} {shift} 的 {deleted} 条上报记录"}
+    return {"message": f"已删除 {source_name} 在 {date} {shift}{desc_suffix} 的 {deleted} 条上报记录"}
 
 
 @router.get("/history")

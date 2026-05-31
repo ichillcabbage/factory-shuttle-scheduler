@@ -133,10 +133,11 @@ class Report(Base):
                              foreign_keys=[submitted_by])
 
     # ─── 表级约束 ───
-    # 同一个来源、同一天、同一班次、同一条线路 → 唯一
+    # 同一个来源、同一天、同一班次、同一下班时间、同一条线路 → 唯一
+    # 支持同一班次多次申报：不同下班时间的需求互不覆盖
     __table_args__ = (
         UniqueConstraint("source_type", "source_name", "shift_type",
-                         "route", "target_date",
+                         "route", "target_date", "off_duty_time",
                          name="uq_report_active"),
     )
 

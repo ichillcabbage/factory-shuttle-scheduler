@@ -27,3 +27,4 @@ Thumbs.db
 
 # Claude
 .claude/
+*.db.backup_*

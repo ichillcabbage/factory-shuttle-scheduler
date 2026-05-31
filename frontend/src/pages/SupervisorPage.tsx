@@ -112,6 +112,10 @@ export default function SupervisorPage() {
   const [history, setHistory] = useState<any[]>([])
   const [preview, setPreview] = useState<any>(null)
   const [confirming, setConfirming] = useState(false)
+  const [submitting, setSubmitting] = useState(false)       // 提交中状态
+  const [deletingKey, setDeletingKey] = useState<string | null>(null)  // 正在删除的批次 key
+  const [batches, setBatches] = useState<Record<string, { offTime: string; counts: Record<string, number>; notes: string }>>({})  // 已有申报批次
+  const [editingBatchOffTime, setEditingBatchOffTime] = useState<string | null>(null)  // 当前正在编辑的批次下班时间
 
   // 交通车信息 tab 状态
   const [timetableShift, setTimetableShift] = useState('白班下班')
@@ -141,19 +145,37 @@ export default function SupervisorPage() {
     return res.json()
   }
 
-  // 从数据库加载我的上报，同步到提交表单（调度员删除后表单也能反映真实状态）
+  // 从数据库加载我的上报，按 off_duty_time 分组为"批次"
   const loadMyReports = async () => {
     const data = await api(`/api/reports/mine?date=${date}&shift=${encodeURIComponent(shift)}`)
     const list = Array.isArray(data) ? data : []
-    // 用数据库中的数据填充表单
-    const newCounts: Record<string, number> = {}
-    let firstOffTime = ''
+    // 按 off_duty_time 分组，每个下班时间视为一个"申报批次"
+    const batchMap: Record<string, { offTime: string; counts: Record<string, number>; notes: string }> = {}
     list.forEach((r: any) => {
-      newCounts[r.route] = r.passenger_count
-      if (!firstOffTime) firstOffTime = r.off_duty_time
+      const key = r.off_duty_time
+      if (!batchMap[key]) {
+        batchMap[key] = { offTime: key, counts: {}, notes: r.notes || '' }
+      }
+      batchMap[key].counts[r.route] = r.passenger_count
+      if (r.notes) batchMap[key].notes = r.notes
     })
-    setCounts(newCounts)
-    if (firstOffTime) setOffTime(firstOffTime)
+    setBatches(batchMap)
+    // 如果当前编辑的批次在列表中，刷新其数据到表单
+    if (editingBatchOffTime && batchMap[editingBatchOffTime]) {
+      const b = batchMap[editingBatchOffTime]
+      setCounts(b.counts)
+      setOffTime(b.offTime)
+      setNotes(b.notes)
+    } else if (!editingBatchOffTime && Object.keys(batchMap).length > 0) {
+      // 默认选中第一个批次
+      const firstKey = Object.keys(batchMap)[0]
+      const b = batchMap[firstKey]
+      setCounts(b.counts)
+      setOffTime(b.offTime)
+      setNotes(b.notes)
+      setEditingBatchOffTime(firstKey)
+    }
+    // 同时也更新 history（用于 histor tab）
     setHistory(list)
   }
 
@@ -163,21 +185,76 @@ export default function SupervisorPage() {
   }
 
   // 车间主管删除自己某条上报（按日期+班次+下班时间）
-  const deleteMyRow = async (d: string, s: string) => {
-    if (!confirm(`确定删除 ${d} ${s} 的全部上报吗？将同步更新排程。`)) return
-    await api(`/api/reports/mine?date=${d}&shift=${encodeURIComponent(s)}`, { method: 'DELETE' })
-    loadHistory()
-    setMessage(`已删除 ${d} ${s} 的上报记录`)
+  const deleteMyRow = async (d: string, s: string, offTime?: string) => {
+    const key = `${d}|${s}${offTime ? '|' + offTime : ''}`
+    if (!confirm(`确定删除 ${d} ${s}${offTime ? ' ' + offTime : ''} 的全部上报吗？将同步更新排程。`)) return
+    setDeletingKey(key)
+    try {
+      await api(
+        `/api/reports/mine?date=${d}&shift=${encodeURIComponent(s)}${offTime ? '&off_duty_time=' + encodeURIComponent(offTime) : ''}`,
+        { method: 'DELETE' }
+      )
+      await loadHistory()
+      // 同时刷新批次列表（如果在提交 tab）
+      await loadMyReports()
+      setMessage(`已删除 ${d} ${s}${offTime ? ' ' + offTime : ''} 的上报记录`)
+    } catch (e: any) {
+      setMessage(`删除失败: ${e.message || '未知错误'}`)
+    } finally {
+      setDeletingKey(null)
+    }
   }
 
   // 车间主管清除全部自己的上报
   const clearAllMyReports = async () => {
     if (!confirm(`确定清除 ${date} 全部上报记录吗？（含所有班次）此操作不可恢复。`)) return
-    for (const s of ['白班下班', '夜班下班']) {
-      await api(`/api/reports/mine?date=${date}&shift=${encodeURIComponent(s)}`, { method: 'DELETE' })
+    setDeletingKey('__clear_all__')
+    try {
+      for (const s of ['白班下班', '夜班下班']) {
+        await api(`/api/reports/mine?date=${date}&shift=${encodeURIComponent(s)}`, { method: 'DELETE' })
+      }
+      await loadHistory()
+      await loadMyReports()
+      setMessage(`已清除 ${date} 的全部上报记录`)
+    } catch (e: any) {
+      setMessage(`清除失败: ${e.message || '未知错误'}`)
+    } finally {
+      setDeletingKey(null)
     }
-    loadHistory()
-    setMessage(`已清除 ${date} 的全部上报记录`)
+  }
+
+  // 选择一个批次进行编辑
+  const selectBatch = (offTime: string) => {
+    const b = batches[offTime]
+    if (!b) return
+    setOffTime(b.offTime)
+    setCounts(b.counts)
+    setNotes(b.notes)
+    setEditingBatchOffTime(offTime)
+    setPreview(null)
+    setConfirming(false)
+    setMessage('')
+  }
+
+  // 新建一个空白申报批次
+  const newBatch = () => {
+    // 默认下班时间：如果已有批次，用最晚的 +15 分钟；否则用 17:15
+    const existingTimes = Object.keys(batches).sort()
+    let defaultTime = '17:15'
+    if (existingTimes.length > 0) {
+      const lastTime = existingTimes[existingTimes.length - 1]
+      const mins = parseInt(lastTime.split(':')[0]) * 60 + parseInt(lastTime.split(':')[1]) + 15
+      const h = Math.floor(mins / 60) % 24
+      const m = mins % 60
+      defaultTime = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+    }
+    setOffTime(defaultTime)
+    setCounts({})
+    setNotes('')
+    setEditingBatchOffTime(null)
+    setPreview(null)
+    setConfirming(false)
+    setMessage('')
   }
 
   const loadTimetable = async () => {
@@ -225,26 +302,45 @@ export default function SupervisorPage() {
       route: r, passenger_count: counts[r] || 0
     }))
     if (!routes.length) { setMessage('请至少填写一条线路的人数'); return }
-    const data = await api('/api/reports/preview', {
-      method: 'POST',
-      body: JSON.stringify({ target_date: date, shift_type: shift, off_duty_time: offTime, production_mode: mode, routes, notes })
-    })
-    setPreview(data)
-    setConfirming(true)
+    setMessage('')
+    setSubmitting(true)
+    try {
+      const data = await api('/api/reports/preview', {
+        method: 'POST',
+        body: JSON.stringify({ target_date: date, shift_type: shift, off_duty_time: offTime, production_mode: mode, routes, notes })
+      })
+      setPreview(data)
+      setConfirming(true)
+    } catch (e: any) {
+      setMessage(`预览失败: ${e.message || '网络错误，请重试'}`)
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   const handleSubmit = async () => {
     const routes = ALL_ROUTES.filter(r => (counts[r] || 0) > 0).map(r => ({
       route: r, passenger_count: counts[r] || 0
     }))
-    const data = await api('/api/reports/submit', {
-      method: 'POST',
-      body: JSON.stringify({ target_date: date, shift_type: shift, off_duty_time: offTime, production_mode: mode, routes, notes })
-    })
-    setMessage(data.message || '提交成功')
-    setConfirming(false)
-    setPreview(null)
-    loadHistory()
+    if (!routes.length) { setMessage('请至少填写一条线路的人数'); return }
+    setSubmitting(true)
+    try {
+      const data = await api('/api/reports/submit', {
+        method: 'POST',
+        body: JSON.stringify({ target_date: date, shift_type: shift, off_duty_time: offTime, production_mode: mode, routes, notes })
+      })
+      setMessage(data.message || '提交成功')
+      setConfirming(false)
+      setPreview(null)
+      // 提交后刷新批次列表和编辑状态
+      setEditingBatchOffTime(offTime)
+      await loadHistory()
+      await loadMyReports()
+    } catch (e: any) {
+      setMessage(`提交失败: ${e.message || '网络错误，请重试'}`)
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   const { rows: matrixRows, totals: matrixTotals, totalPassengers } = buildScheduleMatrix()
@@ -273,18 +369,13 @@ export default function SupervisorPage() {
         {tab === 'submit' && (
           <div className="card">
             <h3>提交用车需求</h3>
+            {/* ─── 顶部配置栏 ─── */}
             <div style={{ display: 'flex', gap: 12, marginBottom: 16, flexWrap: 'wrap', alignItems: 'flex-end' }}>
               <div className="form-group"><label>日期</label><input type="date" value={date} onChange={e => { setDate(e.target.value); fetchProductionMode(e.target.value) }} /></div>
-              <div className="form-group"><label>班次</label><select value={shift} onChange={e => setShift(e.target.value)}>
+              <div className="form-group"><label>班次</label><select value={shift} onChange={e => { setShift(e.target.value); setEditingBatchOffTime(null); }}>
                 <option>白班下班</option>
                 <option>夜班下班</option>
               </select></div>
-              <div className="form-group"><label>下班时间</label>
-                <input list="time-opts" value={offTime} onChange={e => setOffTime(e.target.value)} style={{ width: 80 }} placeholder="HH:MM" />
-                <datalist id="time-opts">
-                  {ALL_TIMES.map(t => <option key={t} value={t} />)}
-                </datalist>
-              </div>
               <div className="form-group">
                 <label>模式</label>
                 <span style={{ display: 'inline-block', padding: '6px 12px', background: '#f0f5ff', borderRadius: 4, fontSize: 13, color: '#1677ff', fontWeight: 600 }}>
@@ -293,22 +384,108 @@ export default function SupervisorPage() {
                 </span>
               </div>
               <button className="btn btn-default" onClick={loadMyReports} style={{ fontSize: 12 }} title="从数据库同步最新上报数据">🔄 同步</button>
+              <button className="btn btn-default" onClick={newBatch} style={{ fontSize: 12, background: '#f6ffed', borderColor: '#b7eb8f', color: '#52c41a' }} title="新建一个申报批次">➕ 新增批次</button>
             </div>
 
-            <h4 style={{ marginBottom: 8 }}>各线路乘车人数</h4>
-            <div className="route-grid">
-              {ALL_ROUTES.map(r => (
-                <div key={r}>
-                  <div className="route-label">{r}</div>
-                  <input type="number" min="0" value={counts[r] || ''} onChange={e => setCounts({ ...counts, [r]: parseInt(e.target.value) || 0 })} placeholder="0" />
+            {/* ─── 已有批次列表 ─── */}
+            {Object.keys(batches).length > 0 && (
+              <div style={{ marginBottom: 16, padding: '10px 14px', background: '#fafafa', borderRadius: 8 }}>
+                <div style={{ fontSize: 12, color: '#999', marginBottom: 8, fontWeight: 600 }}>📋 已申报批次（点击编辑）</div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {Object.entries(batches).map(([offTimeKey, batch]) => {
+                    const totalPax = Object.values(batch.counts).reduce((s, v) => s + v, 0)
+                    const routeSummary = Object.entries(batch.counts)
+                      .filter(([, v]) => v > 0)
+                      .map(([r, v]) => `${r}${v}人`)
+                      .join(' ')
+                    const isEditing = editingBatchOffTime === offTimeKey
+                    return (
+                      <div key={offTimeKey} style={{
+                        padding: '6px 12px',
+                        borderRadius: 6,
+                        border: isEditing ? '2px solid #1677ff' : '1px solid #d9d9d9',
+                        background: isEditing ? '#e6f7ff' : '#fff',
+                        cursor: 'pointer',
+                        fontSize: 12,
+                        transition: 'all 0.2s',
+                      }}>
+                        <div onClick={() => selectBatch(offTimeKey)} style={{ marginBottom: 4 }}>
+                          <b style={{ color: '#1677ff' }}>🕐 {offTimeKey}</b>
+                          <span style={{ marginLeft: 8, color: '#666' }}>👥 {totalPax}人</span>
+                          {isEditing && <span style={{ marginLeft: 6, color: '#1677ff', fontSize: 10 }}>◀ 编辑中</span>}
+                        </div>
+                        <div style={{ color: '#999', fontSize: 11, maxWidth: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={routeSummary}>
+                          {routeSummary || '未填写'}
+                        </div>
+                        <div style={{ marginTop: 4 }}>
+                          <button
+                            className="btn btn-sm btn-danger"
+                            style={{ fontSize: 10, padding: '1px 6px' }}
+                            disabled={deletingKey === `${date}|${shift}|${offTimeKey}`}
+                            onClick={(e) => { e.stopPropagation(); deleteMyRow(date, shift, offTimeKey) }}
+                          >
+                            {deletingKey === `${date}|${shift}|${offTimeKey}` ? '删除中...' : '删除'}
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  })}
                 </div>
-              ))}
+              </div>
+            )}
+
+            {/* ─── 当前编辑表单 ─── */}
+            <div style={{ borderTop: '1px solid #f0f0f0', paddingTop: 12 }}>
+              <div style={{ display: 'flex', gap: 12, marginBottom: 12, alignItems: 'flex-end' }}>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label>下班时间</label>
+                  <input
+                    list="time-opts"
+                    value={offTime}
+                    onChange={e => setOffTime(e.target.value)}
+                    style={{ width: 80 }}
+                    placeholder="HH:MM"
+                  />
+                  <datalist id="time-opts">
+                    {ALL_TIMES.map(t => <option key={t} value={t} />)}
+                  </datalist>
+                </div>
+                {editingBatchOffTime && (
+                  <span style={{ fontSize: 11, color: '#1677ff' }}>
+                    📝 正在编辑 {editingBatchOffTime} 批次
+                  </span>
+                )}
+                {!editingBatchOffTime && Object.keys(batches).length > 0 && (
+                  <span style={{ fontSize: 11, color: '#52c41a' }}>
+                    🆕 新建批次（与已有批次分开保存）
+                  </span>
+                )}
+              </div>
+
+              <h4 style={{ marginBottom: 8 }}>各线路乘车人数</h4>
+              <div className="route-grid">
+                {ALL_ROUTES.map(r => (
+                  <div key={r}>
+                    <div className="route-label">{r}</div>
+                    <input type="number" min="0" value={counts[r] || ''} onChange={e => setCounts({ ...counts, [r]: parseInt(e.target.value) || 0 })} placeholder="0" />
+                  </div>
+                ))}
+              </div>
+
+              <div className="form-group"><label>备注</label><input value={notes} onChange={e => setNotes(e.target.value)} placeholder="选填" /></div>
+
+              <button className="btn btn-primary" onClick={handlePreview} disabled={submitting} style={{ marginTop: 8 }}>
+                {submitting ? '⏳ 加载中...' : '预览排程影响'}
+              </button>
             </div>
 
-            <div className="form-group"><label>备注</label><input value={notes} onChange={e => setNotes(e.target.value)} placeholder="选填" /></div>
-
-            <button className="btn btn-primary" onClick={handlePreview} style={{ marginTop: 8 }}>预览排程影响</button>
-            {message && <div className="alert alert-warning" style={{ marginTop: 12 }}>{message}</div>}
+            {/* ─── 消息区域 ─── */}
+            {message && (
+              <div className={`alert ${message.includes('失败') ? 'alert-error' : 'alert-success'}`} style={{ marginTop: 12 }}>
+                {message}
+                <button onClick={() => setMessage('')} style={{ marginLeft: 12, fontSize: 11, background: 'none', border: 'none', cursor: 'pointer', color: '#999' }}>✕</button>
+              </div>
+            )}
           </div>
         )}
 
@@ -325,7 +502,9 @@ export default function SupervisorPage() {
                 <button className="btn btn-primary" onClick={loadHistory}>查询</button>
               </div>
               {history.length > 0 && (
-                <button className="btn btn-danger" onClick={clearAllMyReports} style={{ fontSize: 12 }}>🗑 清除全部</button>
+                <button className="btn btn-danger" onClick={clearAllMyReports} disabled={deletingKey !== null} style={{ fontSize: 12 }}>
+                  {deletingKey === '__clear_all__' ? '⏳ 清除中...' : '🗑 清除全部'}
+                </button>
               )}
             </div>
             {history.length > 0 ? (
@@ -354,8 +533,10 @@ export default function SupervisorPage() {
                         const [d, s, t] = key.split('|')
                         const routeMap: Record<string, number> = {}
                         items.forEach((it: any) => { routeMap[it.route] = it.passenger_count })
+                        const delKey = `${d}|${s}|${t}`
+                        const isDeleting = deletingKey === delKey
                         return (
-                          <tr key={key}>
+                          <tr key={key} style={{ opacity: isDeleting ? 0.5 : 1 }}>
                             <td>{d}</td>
                             <td>{s}</td>
                             <td>{t}</td>
@@ -367,7 +548,14 @@ export default function SupervisorPage() {
                             ))}
                             <td style={{ fontSize: 11, color: '#999' }}>{items[0].submitted_at?.slice(5, 16)}</td>
                             <td style={{ textAlign: 'center' }}>
-                              <button className="btn btn-sm btn-danger" onClick={() => deleteMyRow(d, s)} style={{ fontSize: 11, padding: '2px 6px' }}>删除</button>
+                              <button
+                                className="btn btn-sm btn-danger"
+                                onClick={() => deleteMyRow(d, s, t)}
+                                disabled={isDeleting}
+                                style={{ fontSize: 11, padding: '2px 6px' }}
+                              >
+                                {isDeleting ? '⏳' : '删除'}
+                              </button>
                             </td>
                           </tr>
                         )
@@ -485,8 +673,10 @@ export default function SupervisorPage() {
               </p>
 
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                <button className="btn btn-default" onClick={() => setConfirming(false)}>取消</button>
-                <button className="btn btn-primary" onClick={handleSubmit}>确认提交</button>
+                <button className="btn btn-default" onClick={() => setConfirming(false)} disabled={submitting}>取消</button>
+                <button className="btn btn-primary" onClick={handleSubmit} disabled={submitting}>
+                  {submitting ? '⏳ 提交中...' : '确认提交'}
+                </button>
               </div>
             </div>
           </div>

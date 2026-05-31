@@ -866,7 +866,7 @@ def run_scheduler(
         "schedules_created": len(all_results),   # 生成了几条排程
         "total_vehicles": total_vehicles,         # 总共几辆车
         "total_passengers": total_passengers,     # 总共多少人
-        "alerts": alerts,                         # 告警信息
+        "alerts": forced_merge_alerts,                # 告警信息
         "results": all_results,                   # 详细排程
     }
 
@@ -882,6 +882,7 @@ def preview_for_workshop(
     production_mode: str,
     new_entries: list[dict],
     source_name: str,
+    off_duty_time: str | None = None,
 ) -> dict:
     """
     预览功能：车间主管在提交前，可以预览"如果我提交这个需求，排程会变成什么样"。
@@ -891,23 +892,36 @@ def preview_for_workshop(
     - preview：只模拟计算，不写入任何数据
 
     【参数】
-    new_entries:  车间主管本次要提交的上报数据
-    source_name:  车间名（用于从"已有数据"中排除该车间自己的旧数据）
+    new_entries:   车间主管本次要提交的上报数据
+    source_name:   车间名（用于从"已有数据"中排除该车间自己的旧数据）
+    off_duty_time: 当前编辑批次的下班时间（只排除该批次旧数据，保留本车间其他批次）
 
     【返回】
     预览结果：预估行程数、预估车辆数、按线路的汇总对比、排程明细
     """
-    # ─── 获取已有上报（排除该车间自己之前提交的数据）───
-    # ~ 表示"非"，即 "NOT (source_name==自己 AND shift_type==当前班次)"
-    existing = db.query(Report).filter(
-        Report.target_date == target_date,
-        Report.shift_type == shift_type,
-        Report.is_active == True,
-        Report.confirmed == True,
-        # 排除该车间同班次的数据（因为新数据会覆盖旧数据）
-        ~((Report.source_name == source_name) &
-          (Report.shift_type == shift_type)),
-    ).all()
+    # ─── 获取已有上报（排除该车间同一日期+班次+下班时间的旧数据）───
+    # 使用 off_duty_time 精确排除：同车间同班次但不同下班时间的批次互不影响
+    if off_duty_time:
+        existing = db.query(Report).filter(
+            Report.target_date == target_date,
+            Report.shift_type == shift_type,
+            Report.is_active == True,
+            Report.confirmed == True,
+            # 排除该车间同一日期+班次+下班时间的数据（新数据会覆盖这批）
+            ~((Report.source_name == source_name) &
+              (Report.shift_type == shift_type) &
+              (Report.off_duty_time == off_duty_time)),
+        ).all()
+    else:
+        # 兼容旧调用：如果没有传递 off_duty_time，按原逻辑排除整个班次
+        existing = db.query(Report).filter(
+            Report.target_date == target_date,
+            Report.shift_type == shift_type,
+            Report.is_active == True,
+            Report.confirmed == True,
+            ~((Report.source_name == source_name) &
+              (Report.shift_type == shift_type)),
+        ).all()
 
     # ─── 汇总其他车间已上报人数 ───
     other_submissions: dict[str, list[dict]] = {}
